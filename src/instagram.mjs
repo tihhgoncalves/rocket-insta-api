@@ -388,13 +388,19 @@ export class InstagramBrowser {
     await this.clickComposerText(['Agora não', 'Not now'], { optional: true });
     // A navegação do Instagram alterna entre um botão “Novo post” que abre
     // um menu e um atalho direto “Postar”, conforme o experimento ativo.
+    const initialChooser = this.page.waitForFileChooser({ timeout: 3000 }).catch(() => null);
     const openedMenu = await this.clickComposerText(['Novo postCriar', 'Novo post', 'New postCreate', 'New post', 'Create new post', 'Criar'], { optional: true });
     // Em algumas variantes, “New post” já abre diretamente o seletor.
     // Só procure o item do menu se ele ainda não estiver visível.
-    let file = await this.page.waitForSelector('input[type="file"]', { timeout: 3000 }).catch(() => null);
-    if (!file) await this.clickComposerText(['PostarPostar', 'PostPost', 'Postar', 'Post'], { optional: !openedMenu });
-    if (!file) file = await this.page.waitForSelector('input[type="file"]', { timeout: 8000 }).catch(() => null);
-    if (!file) {
+    let chooser = await initialChooser;
+    let file = chooser ? null : await this.page.waitForSelector('input[type="file"]', { timeout: 3000 }).catch(() => null);
+    if (!file && !chooser) {
+      const postChooser = this.page.waitForFileChooser({ timeout: 12000 }).catch(() => null);
+      await this.clickComposerText(['PostarPostar', 'PostPost', 'Postar', 'Post'], { optional: !openedMenu });
+      chooser = await postChooser;
+      if (!chooser) file = await this.page.waitForSelector('input[type="file"]', { timeout: 3000 }).catch(() => null);
+    }
+    if (!file && !chooser) {
       // Alguns experimentos trocam o texto pelo aria-label no botão lateral.
       await this.page.evaluate(() => [...document.querySelectorAll('[aria-label]')]
         .find(node => node.getClientRects().length && /^(Novo post|New post|Create new post|Criar)$/i.test(node.getAttribute('aria-label') ?? ''))?.click());
@@ -402,7 +408,8 @@ export class InstagramBrowser {
       file = await this.page.waitForSelector('input[type="file"]', { timeout: 12000 }).catch(() => null);
     }
     if (!file) throw new Error('O compositor do Instagram não abriu o seletor de imagem. Nenhuma publicação foi iniciada.');
-    await file.uploadFile(recipe.image);
+    if (chooser) await chooser.accept([recipe.image]);
+    else await file.uploadFile(recipe.image);
     await this.page.waitForFunction(() => document.querySelector('[role="dialog"]')?.innerText.match(/Cortar|Crop/));
     await this.clickComposerText(['Avançar', 'Next']);
     await this.page.waitForFunction(() => document.querySelector('[role="dialog"]')?.innerText.match(/Editar|Edit/));
