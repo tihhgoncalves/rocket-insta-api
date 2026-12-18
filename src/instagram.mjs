@@ -384,13 +384,13 @@ export class InstagramBrowser {
     await this.clickComposerText(['Agora não', 'Not now'], { optional: true });
     // A navegação do Instagram alterna entre um botão “Novo post” que abre
     // um menu e um atalho direto “Postar”, conforme o experimento ativo.
-    const openedMenu = await this.clickComposerText(['Novo postCriar', 'Novo post', 'Create new post', 'Criar'], { optional: true });
+    const openedMenu = await this.clickComposerText(['Novo postCriar', 'Novo post', 'New postCreate', 'New post', 'Create new post', 'Criar'], { optional: true });
     await this.clickComposerText(['PostarPostar', 'Postar', 'Post'], { optional: !openedMenu });
     let file = await this.page.waitForSelector('input[type="file"]', { timeout: 8000 }).catch(() => null);
     if (!file) {
       // Alguns experimentos trocam o texto pelo aria-label no botão lateral.
       await this.page.evaluate(() => [...document.querySelectorAll('[aria-label]')]
-        .find(node => node.getClientRects().length && /^(Novo post|Create new post|Criar)$/i.test(node.getAttribute('aria-label') ?? ''))?.click());
+        .find(node => node.getClientRects().length && /^(Novo post|New post|Create new post|Criar)$/i.test(node.getAttribute('aria-label') ?? ''))?.click());
       await this.clickComposerText(['PostarPostar', 'Postar', 'Post'], { optional: true });
       file = await this.page.waitForSelector('input[type="file"]', { timeout: 12000 }).catch(() => null);
     }
