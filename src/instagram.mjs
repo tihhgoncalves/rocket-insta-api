@@ -348,17 +348,21 @@ export class InstagramBrowser {
     return result;
   }
   async clickComposerText(texts, { optional = false } = {}) {
-    const clicked = await this.page.evaluate(texts => {
+    const point = await this.page.evaluate(texts => {
       const visible = node => node.getClientRects().length > 0;
       for (const text of texts) {
         const node = [...document.querySelectorAll('a,button,[role="button"]')]
           .find(candidate => visible(candidate) && candidate.textContent.trim() === text);
-        if (node) { node.click(); return true; }
+        if (node) {
+          const box = node.getBoundingClientRect();
+          return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+        }
       }
-      return false;
+      return null;
     }, texts);
-    if (!clicked && !optional) throw new Error(`Controle do compositor não encontrado: ${texts[0]}.`);
-    return clicked;
+    if (!point && !optional) throw new Error(`Controle do compositor não encontrado: ${texts[0]}.`);
+    if (point) await this.page.mouse.click(point.x, point.y);
+    return Boolean(point);
   }
   async feedCodes(account, { fresh = false } = {}) {
     await this.navigate(`/${account}/`);
