@@ -323,10 +323,17 @@ export class InstagramBrowser {
       let json = null;
       try { json = await response.json(); } catch { /* não retornar HTML ou dados brutos */ }
       const media = json?.media;
+      const message = String(json?.message ?? json?.error_type ?? '').toLowerCase();
+      const failure = /challenge|checkpoint/.test(message) ? 'security_challenge' :
+        /feedback|rate|spam|restrict/.test(message) ? 'rate_limited' :
+        /permission|not authorized|login/.test(message) ? 'permission_denied' :
+        /media|image|photo|upload/.test(message) ? 'invalid_media' :
+        /invalid|missing|required|parameter/.test(message) ? 'invalid_request' : 'unclassified';
       const safeId = value => typeof value === 'string' ? value : (Number.isSafeInteger(value) ? String(value) : null);
       return {
         httpStatus: response.status, ok: response.ok && json?.status === 'ok',
         challenge: /challenge|checkpoint/.test(String(json?.message ?? '')),
+        failure,
         id: safeId(media?.id) ?? safeId(media?.pk),
         code: typeof media?.code === 'string' ? media.code : null,
         hasMedia: Boolean(media),
@@ -336,12 +343,137 @@ export class InstagramBrowser {
     }, { path, form, base64: bytes ? bytes.toString('base64') : null, csrf, appId: APP_ID, uploadHeaders });
     if (!result.ok) {
       throw new Error(result.challenge ? 'Instagram exige verificação manual.' :
-        `Instagram não confirmou a operação (HTTP ${result.httpStatus}). Não repita sem conferir o perfil.`);
+        `Instagram não confirmou a operação (HTTP ${result.httpStatus}; categoria: ${result.failure}). Não repita sem conferir o perfil.`);
     }
     return result;
   }
+  async clickComposerText(texts, { optional = false } = {}) {
+    const clicked = await this.page.evaluate(texts => {
+      const visible = node => node.getClientRects().length > 0;
+      for (const text of texts) {
+        const node = [...document.querySelectorAll('a,button,[role="button"]')]
+          .find(candidate => visible(candidate) && candidate.textContent.trim() === text);
+        if (node) { node.click(); return true; }
+      }
+      return false;
+    }, texts);
+    if (!clicked && !optional) throw new Error(`Controle do compositor não encontrado: ${texts[0]}.`);
+    return clicked;
+  }
+  async feedCodes(account, { fresh = false } = {}) {
+    await this.navigate(`/${account}/`);
+    if (fresh) await this.page.reload({ waitUntil: 'domcontentloaded' });
+    await this.page.waitForFunction(() => [...document.querySelectorAll('a[href]')]
+      .some(anchor => /\/(?:[^/]+\/)?p\/[A-Za-z0-9_-]+\/?$/.test(new URL(anchor.href).pathname)), { timeout: 15000 });
+    return this.page.evaluate(() => [...document.querySelectorAll('a[href]')]
+        .filter(anchor => anchor.getClientRects().length > 0)
+        .map(anchor => new URL(anchor.href).pathname.match(/^\/(?:[^/]+\/)?p\/([A-Za-z0-9_-]+)\/?$/)?.[1])
+        .filter(Boolean));
+  }
+  async findNewFeedCode(account, knownCodes) {
+    for (let attempt = 0; attempt < 4; attempt++) {
+      await delay(2000);
+      const code = (await this.feedCodes(account, { fresh: true })).find(candidate => !knownCodes.has(candidate));
+      if (code) return code;
+    }
+    return null;
+  }
+  async publishFeedWithComposer(recipe) {
+    const knownCodes = new Set(await this.feedCodes(recipe.account));
+    await this.navigate('/');
+    await this.clickComposerText(['Agora não', 'Not now'], { optional: true });
+    // A navegação do Instagram alterna entre um botão “Novo post” que abre
+    // um menu e um atalho direto “Postar”, conforme o experimento ativo.
+    const openedMenu = await this.clickComposerText(['Novo postCriar', 'Create new post'], { optional: true });
+    await this.clickComposerText(['PostarPostar', 'Post'], { optional: !openedMenu });
+    const file = await this.page.waitForSelector('input[type="file"]');
+    await file.uploadFile(recipe.image);
+    await this.page.waitForFunction(() => document.querySelector('[role="dialog"]')?.innerText.match(/Cortar|Crop/));
+    await this.clickComposerText(['Avançar', 'Next']);
+    await this.page.waitForFunction(() => document.querySelector('[role="dialog"]')?.innerText.match(/Editar|Edit/));
+    await this.clickComposerText(['Avançar', 'Next']);
+    await this.page.waitForSelector('[contenteditable="true"]');
+    const caption = await this.page.$('[contenteditable="true"]');
+    await caption.click();
+    await this.page.keyboard.type(recipe.caption);
+
+    const selectUsername = async (username, inputSelector) => {
+      await this.page.waitForFunction(username => [...document.querySelectorAll('div,span')]
+        .some(node => node.getClientRects().length && node.textContent.trim() === username), {}, username);
+      const selected = await this.page.evaluate(username => {
+        const label = [...document.querySelectorAll('div,span')]
+          .find(node => node.getClientRects().length && node.textContent.trim() === username);
+        const target = label?.closest('[role="button"],a,button') ?? label?.parentElement;
+        if (!target) return false;
+        const box = target.getBoundingClientRect();
+        return box.width && box.height ? { x: box.x + box.width / 2, y: box.y + box.height / 2 } : false;
+      }, username);
+      if (!selected) throw new Error(`@${username} não foi selecionado. Nenhuma publicação foi confirmada.`);
+      await this.page.mouse.click(selected.x, selected.y);
+      await this.page.waitForFunction(({ inputSelector, username }) => {
+        const input = document.querySelector(inputSelector);
+        // Um resultado apenas destacado conserva a busca. A seleção efetiva
+        // limpa o campo (ou fecha o painel) antes de permitir o próximo nome.
+        return !input || input.value.trim().toLowerCase() !== username;
+      }, { timeout: 10000 }, { inputSelector, username });
+    };
+
+    // Menções são posicionadas sobre a foto; não podem ser enviadas ao campo
+    // de collab, que transforma a conta em convidada da publicação.
+    for (const username of recipe.mentions) {
+      const tag = await this.page.$('[role="dialog"] [aria-label="Marcar pessoas"], [role="dialog"] [aria-label="Tag people"]');
+      if (!tag) throw new Error('Controle de marcação simples não encontrado. Nenhuma publicação foi confirmada.');
+      const box = await tag.boundingBox();
+      if (!box) throw new Error('Controle de marcação simples não está visível. Nenhuma publicação foi confirmada.');
+      await tag.focus();
+      await this.page.keyboard.press('Enter');
+      const search = await this.page.waitForSelector('input[placeholder="Pesquisar"],input[placeholder="Search"]');
+      await search.type(username);
+      await selectUsername(username, 'input[placeholder="Pesquisar"],input[placeholder="Search"]');
+    }
+
+    for (const username of recipe.collaborators) {
+      const input = await this.page.$('input[placeholder="Adicionar colaboradores"],input[placeholder="Add collaborators"]');
+      if (!input) throw new Error('Campo de colaboradores não encontrado no compositor. Nenhuma publicação foi confirmada.');
+      await input.click();
+      await this.page.keyboard.type(username);
+      await selectUsername(username, 'input[placeholder="Adicionar colaboradores"],input[placeholder="Add collaborators"]');
+    }
+    await this.clickComposerText(['Concluir', 'Done'], { optional: true });
+    const shares = await this.page.$$('[role="dialog"] [role="button"], [role="dialog"] button');
+    const visibleShares = [];
+    for (const node of shares) {
+      if (await node.evaluate(element => element.getClientRects().length > 0 && element.textContent.trim() === 'Compartilhar')) {
+        visibleShares.push(node);
+      }
+    }
+    const share = visibleShares.at(-1);
+    if (!share) throw new Error('Botão Compartilhar não encontrado. Nenhuma publicação foi confirmada.');
+
+    const shareBox = await share.boundingBox();
+    if (!shareBox) throw new Error('Botão Compartilhar não está visível. Nenhuma publicação foi confirmada.');
+    // O componente atual do Instagram ignora ElementHandle.click(), mas aceita
+    // um clique real no centro do controle renderizado.
+    const uploadFinished = this.page.waitForResponse(response => {
+      const url = new URL(response.url());
+      return response.request().method() === 'POST' && /^\/rupload_igphoto\//.test(url.pathname);
+    }, { timeout: 60000 }).catch(() => null);
+    await this.page.mouse.click(shareBox.x + shareBox.width / 2, shareBox.y + shareBox.height / 2);
+    // O clique apenas inicia a publicação. Sair do compositor cedo cancela a
+    // requisição em alguns experimentos da interface web do Instagram.
+    await this.page.waitForFunction(() => ![...document.querySelectorAll('[role="dialog"]')]
+      .some(dialog => dialog.getClientRects().length && dialog.innerText.includes('Compartilhar')), { timeout: 30000 })
+      .catch(() => {});
+    await uploadFinished;
+    await this.page.waitForNetworkIdle({ idleTime: 1000, timeout: 60000 }).catch(() => {});
+    const mediaCode = await this.findNewFeedCode(recipe.account, knownCodes);
+    if (!mediaCode) throw new Error('Instagram não confirmou a publicação do Feed. Não repita sem conferir o perfil.');
+    return { ok: true, hasMedia: true, code: mediaCode, url: `${ORIGIN}/p/${mediaCode}/`,
+      requestedMentions: recipe.mentions, requestedCollaborators: recipe.collaborators };
+  }
   async publish(recipe) {
     await this.assertAccount(recipe.account);
+    if (recipe.kind === 'feed') return this.publishFeedWithComposer(recipe);
     const users = new Map();
     for (const username of new Set([...recipe.mentions, ...recipe.collaborators])) users.set(username, await this.lookup(username));
     // Volta ao contexto da conta antes de qualquer escrita.
@@ -366,8 +498,7 @@ export class InstagramBrowser {
     const result = await this.request(publication.path, { form: publication.form });
     if (!result.hasMedia) throw new Error('Resposta sem mídia verificável. Confira o perfil antes de repetir.');
     const storyId = result.id?.split('_')[0];
-    return { ...result, url: recipe.kind === 'feed' && result.code ? `${ORIGIN}/p/${result.code}/` :
-      `${ORIGIN}/stories/${recipe.account}/${storyId && /^\d+$/.test(storyId) ? `${storyId}/` : ''}`,
+    return { ...result, url: `${ORIGIN}/stories/${recipe.account}/${storyId && /^\d+$/.test(storyId) ? `${storyId}/` : ''}`,
       requestedMentions: recipe.mentions, requestedCollaborators: recipe.collaborators };
   }
   async close() { if (this.browser) await this.browser.close(); }

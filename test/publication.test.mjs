@@ -17,6 +17,9 @@ test('feed envia marcação; collab envia convite e não duplica a marcação', 
   recipe.mentions = [...recipe.collaborators];
   const { path, form } = buildPublication(recipe, users, '123');
   assert.equal(path, '/api/v1/media/configure/');
+  assert.equal(form.source_type, '4');
+  assert.equal(form.media_folder, 'Camera');
+  assert.equal(form.media_share_flow, undefined);
   assert.deepEqual(JSON.parse(form.invite_coauthor_user_ids_string), ['123456789']);
   assert.equal(JSON.parse(form.usertags).in.length, 1);
 });

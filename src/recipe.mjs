@@ -24,7 +24,8 @@ export async function loadRecipe(path, kind) {
   const mentions = users('mentions');
   const collaborators = users('collaborators');
   if (kind === 'story' && collaborators.length) throw new Error('Stories não aceitam colaboradores.');
-  if (mentions.length + collaborators.length > 20) throw new Error('Limite do protótipo: 20 marcações no total.');
+  if (collaborators.length > 5) throw new Error('Feeds aceitam no máximo 5 colaboradores.');
+  if (mentions.length > 20) throw new Error('Feeds aceitam no máximo 20 marcações simples.');
   return { kind, account, image, caption, mentions, collaborators,
     hideLikes: raw.hideLikes === true, disableComments: raw.disableComments === true };
 }

@@ -16,7 +16,10 @@ export function buildPublication(recipe, users, uploadId) {
     })));
     return { path: '/api/v1/media/configure_to_story/', form };
   }
-  Object.assign(form, { media_share_flow: 'creation_flow', source_type: 'library',
+  // O endpoint mobile `/api/v1/media/configure/` espera o mesmo source_type
+  // usado no upload e no Story. `library`/`media_share_flow` pertencem ao
+  // compositor web e fazem o endpoint responder `status: fail` mesmo com 200.
+  Object.assign(form, { source_type: '4', media_folder: 'Camera',
     disable_comments: recipe.disableComments ? '1' : '0', like_and_view_counts_disabled: recipe.hideLikes ? '1' : '0' });
   const tagged = [...new Set([...recipe.mentions, ...recipe.collaborators])];
   if (tagged.length) form.usertags = JSON.stringify({ in: tagged.map(username => ({ user_id: id(username), position: [0.5, 0.5] })) });

@@ -13,12 +13,13 @@ test('conta incorreta impede busca e upload', async () => {
   client.request = async () => assert.fail('Não deve publicar');
   await assert.rejects(client.publish(await recipe()), /Execute login/);
 });
-test('falha na resolução de menção impede qualquer escrita', async () => {
+test('feed delega ao compositor sem usar o transporte legado', async () => {
   const client = new InstagramBrowser();
   client.assertAccount = async () => {};
-  client.lookup = async () => { throw new Error('ID indisponível'); };
+  client.publishFeedWithComposer = async () => ({ ok: true, url: 'https://www.instagram.com/p/test/' });
   client.request = async () => assert.fail('Não deve publicar');
-  await assert.rejects(client.publish(await recipe()), /ID indisponível/);
+  const result = await client.publish(await recipe());
+  assert.equal(result.url, 'https://www.instagram.com/p/test/');
 });
 test('upload recusado não é seguido por configure nem repetição', async () => {
   const client = new InstagramBrowser();
@@ -27,7 +28,8 @@ test('upload recusado não é seguido por configure nem repetição', async () =
   client.page = { evaluate: async () => ({ width: 1920, height: 1200 }) };
   const requests = [];
   client.request = async path => { requests.push(path); throw new Error('Upload recusado'); };
-  await assert.rejects(client.publish(await recipe()), /Upload recusado/);
+  const story = await loadRecipe(fileURLToPath(new URL('../examples/story.json', import.meta.url)), 'story');
+  await assert.rejects(client.publish(story), /Upload recusado/);
   assert.equal(requests.length, 1);
   assert.match(requests[0], /^\/rupload_igphoto\//);
 });
