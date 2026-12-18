@@ -392,13 +392,13 @@ export class InstagramBrowser {
     // Em algumas variantes, “New post” já abre diretamente o seletor.
     // Só procure o item do menu se ele ainda não estiver visível.
     let file = await this.page.waitForSelector('input[type="file"]', { timeout: 3000 }).catch(() => null);
-    if (!file) await this.clickComposerText(['PostarPostar', 'Postar', 'Post'], { optional: !openedMenu });
+    if (!file) await this.clickComposerText(['PostarPostar', 'PostPost', 'Postar', 'Post'], { optional: !openedMenu });
     if (!file) file = await this.page.waitForSelector('input[type="file"]', { timeout: 8000 }).catch(() => null);
     if (!file) {
       // Alguns experimentos trocam o texto pelo aria-label no botão lateral.
       await this.page.evaluate(() => [...document.querySelectorAll('[aria-label]')]
         .find(node => node.getClientRects().length && /^(Novo post|New post|Create new post|Criar)$/i.test(node.getAttribute('aria-label') ?? ''))?.click());
-      await this.clickComposerText(['PostarPostar', 'Postar', 'Post'], { optional: true });
+      await this.clickComposerText(['PostarPostar', 'PostPost', 'Postar', 'Post'], { optional: true });
       file = await this.page.waitForSelector('input[type="file"]', { timeout: 12000 }).catch(() => null);
     }
     if (!file) throw new Error('O compositor do Instagram não abriu o seletor de imagem. Nenhuma publicação foi iniciada.');
