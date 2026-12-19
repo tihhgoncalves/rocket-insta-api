@@ -352,7 +352,7 @@ export class InstagramBrowser {
       const visible = node => node.getClientRects().length > 0;
       for (const text of texts) {
         const node = [...document.querySelectorAll('a,button,[role="button"]')]
-          .find(candidate => visible(candidate) && candidate.textContent.trim() === text);
+          .find(candidate => visible(candidate) && (candidate.textContent.trim() === text || candidate.getAttribute('aria-label') === text));
         if (node) {
           const box = node.getBoundingClientRect();
           return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
