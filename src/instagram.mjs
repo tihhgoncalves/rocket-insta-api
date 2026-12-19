@@ -402,6 +402,7 @@ export class InstagramBrowser {
       .some(node => node.getClientRects().length && ['Agora não', 'Not now', 'Not Now'].includes(node.textContent.trim())), { timeout: 3000 })
       .catch(() => {});
     await this.clickComposerText(['Agora não', 'Not now', 'Not Now'], { optional: true });
+    await this.waitForComposerText(['Novo postCriar', 'Novo post', 'New postCreate', 'New post', 'Create new post', 'Criar'], { timeout: 15000 });
     // A navegação do Instagram alterna entre um botão “Novo post” que abre
     // um menu e um atalho direto “Postar”, conforme o experimento ativo.
     const initialChooser = this.page.waitForFileChooser({ timeout: 3000 }).catch(() => null);
@@ -445,7 +446,9 @@ export class InstagramBrowser {
         const scope = input?.closest('[role="dialog"]') ?? document;
         return [...scope.querySelectorAll('div,span')]
           .some(node => node.getClientRects().length && node.textContent.trim() === username);
-      }, {}, { username, inputSelector });
+      }, { timeout: 30000 }, { username, inputSelector }).catch(() => {
+        throw new Error(`Resultado de @${username} não apareceu no painel do compositor.`);
+      });
       const selected = await this.page.evaluate(({ username, inputSelector }) => {
         const input = document.querySelector(inputSelector);
         const scope = input?.closest('[role="dialog"]') ?? document;
