@@ -416,9 +416,9 @@ export class InstagramBrowser {
     if (chooser) await chooser.accept([recipe.image]);
     else await file.uploadFile(recipe.image);
     await this.page.waitForFunction(() => document.querySelector('[role="dialog"]')?.innerText.match(/Cortar|Crop/));
-    await this.clickComposerText(['Avançar', 'Next']);
+    await this.clickComposerText(['Avançar', 'NextNext', 'Next']);
     await this.page.waitForFunction(() => document.querySelector('[role="dialog"]')?.innerText.match(/Editar|Edit/));
-    await this.clickComposerText(['Avançar', 'Next']);
+    await this.clickComposerText(['Avançar', 'NextNext', 'Next']);
     await this.page.waitForSelector('[contenteditable="true"]');
     const caption = await this.page.$('[contenteditable="true"]');
     await caption.click();
