@@ -25,8 +25,10 @@ export class InstagramBrowser {
     this.browser = await puppeteer.launch({
       headless: this.options.headless, userDataDir: this.options.profileDir,
       defaultViewport: { width: 1280, height: 900 },
+      args: ['--lang=pt-BR'],
     });
     this.page = await this.browser.newPage();
+    await this.page.setExtraHTTPHeaders({ 'Accept-Language': 'pt-BR,pt;q=0.9' });
     this.page.setDefaultTimeout(20000);
     this.page.setDefaultNavigationTimeout(45000);
     this.page.on('response', response => {
@@ -44,7 +46,9 @@ export class InstagramBrowser {
       .flatMap(script => { try { return [JSON.parse(script.textContent)]; } catch { return []; } }));
   }
   async navigate(path, { allowChallenge = false } = {}) {
-    const response = await this.page.goto(`${ORIGIN}${path}`, { waitUntil: 'domcontentloaded' });
+    const target = new URL(`${ORIGIN}${path}`);
+    if (!target.searchParams.has('hl')) target.searchParams.set('hl', 'pt-br');
+    const response = await this.page.goto(target, { waitUntil: 'domcontentloaded' });
     if (response?.status() === 429) throw new Error('HTTP 429: consulta limitada. Nenhuma repetição foi feita.');
     if (response && response.status() >= 400) throw new Error(`Página indisponível: HTTP ${response.status()}.`);
     const current = new URL(this.page.url());
