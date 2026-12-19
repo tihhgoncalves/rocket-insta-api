@@ -440,16 +440,22 @@ export class InstagramBrowser {
     await this.page.keyboard.type(recipe.caption);
 
     const selectUsername = async (username, inputSelector) => {
-      await this.page.waitForFunction(username => [...document.querySelectorAll('div,span')]
-        .some(node => node.getClientRects().length && node.textContent.trim() === username), {}, username);
-      const selected = await this.page.evaluate(username => {
-        const label = [...document.querySelectorAll('div,span')]
+      await this.page.waitForFunction(({ username, inputSelector }) => {
+        const input = document.querySelector(inputSelector);
+        const scope = input?.closest('[role="dialog"]') ?? document;
+        return [...scope.querySelectorAll('div,span')]
+          .some(node => node.getClientRects().length && node.textContent.trim() === username);
+      }, {}, { username, inputSelector });
+      const selected = await this.page.evaluate(({ username, inputSelector }) => {
+        const input = document.querySelector(inputSelector);
+        const scope = input?.closest('[role="dialog"]') ?? document;
+        const label = [...scope.querySelectorAll('div,span')]
           .find(node => node.getClientRects().length && node.textContent.trim() === username);
         const target = label?.closest('[role="button"],a,button') ?? label?.parentElement;
         if (!target) return false;
         const box = target.getBoundingClientRect();
         return box.width && box.height ? { x: box.x + box.width / 2, y: box.y + box.height / 2 } : false;
-      }, username);
+      }, { username, inputSelector });
       if (!selected) throw new Error(`@${username} não foi selecionado. Nenhuma publicação foi confirmada.`);
       await this.page.mouse.click(selected.x, selected.y);
       await this.page.waitForFunction(({ inputSelector, username }) => {
