@@ -368,6 +368,13 @@ export class InstagramBrowser {
     if (point) await this.page.mouse.click(point.x, point.y);
     return Boolean(point);
   }
+  async waitForComposerText(texts, { timeout = 10000 } = {}) {
+    await this.page.waitForFunction(texts => {
+      const visible = node => node.getClientRects().length > 0;
+      return [...document.querySelectorAll('a,button,[role="button"]')]
+        .some(node => visible(node) && (texts.includes(node.textContent.trim()) || texts.includes(node.getAttribute('aria-label'))));
+    }, { timeout }, texts);
+  }
   async feedCodes(account, { fresh = false } = {}) {
     await this.navigate(`/${account}/`);
     if (fresh) await this.page.reload({ waitUntil: 'domcontentloaded' });
@@ -422,8 +429,10 @@ export class InstagramBrowser {
     if (chooser) await chooser.accept([recipe.image]);
     else await file.uploadFile(recipe.image);
     await this.page.waitForFunction(() => document.querySelector('[role="dialog"]')?.innerText.match(/Cortar|Crop/));
+    await this.waitForComposerText(['Avançar', 'NextNext', 'Next']);
     await this.clickComposerText(['Avançar', 'NextNext', 'Next']);
     await this.page.waitForFunction(() => document.querySelector('[role="dialog"]')?.innerText.match(/Editar|Edit/));
+    await this.waitForComposerText(['Avançar', 'NextNext', 'Next']);
     await this.clickComposerText(['Avançar', 'NextNext', 'Next']);
     await this.page.waitForSelector('[contenteditable="true"]');
     const caption = await this.page.$('[contenteditable="true"]');
