@@ -385,6 +385,8 @@ export class InstagramBrowser {
   async publishFeedWithComposer(recipe) {
     const knownCodes = new Set(await this.feedCodes(recipe.account));
     await this.navigate('/');
+    // O pop-up de notificações pode aparecer após a navegação inicial.
+    await delay(400);
     await this.clickComposerText(['Agora não', 'Not now', 'Not Now'], { optional: true });
     // A navegação do Instagram alterna entre um botão “Novo post” que abre
     // um menu e um atalho direto “Postar”, conforme o experimento ativo.
