@@ -429,13 +429,16 @@ export class InstagramBrowser {
     if (!file && !chooser) throw new Error('O compositor do Instagram não abriu o seletor de imagem. Nenhuma publicação foi iniciada.');
     if (chooser) await chooser.accept([recipe.image]);
     else await file.uploadFile(recipe.image);
-    await this.page.waitForFunction(() => document.querySelector('[role="dialog"]')?.innerText.match(/Cortar|Crop/));
+    await this.page.waitForFunction(() => document.querySelector('[role="dialog"]')?.innerText.match(/Cortar|Crop/))
+      .catch(() => { throw new Error('A tela de corte não ficou disponível no compositor.'); });
     await this.waitForComposerText(['Avançar', 'NextNext', 'Next']);
     await this.clickComposerText(['Avançar', 'NextNext', 'Next']);
-    await this.page.waitForFunction(() => document.querySelector('[role="dialog"]')?.innerText.match(/Editar|Edit/));
+    await this.page.waitForFunction(() => document.querySelector('[role="dialog"]')?.innerText.match(/Editar|Edit/))
+      .catch(() => { throw new Error('A tela de edição não ficou disponível no compositor.'); });
     await this.waitForComposerText(['Avançar', 'NextNext', 'Next']);
     await this.clickComposerText(['Avançar', 'NextNext', 'Next']);
-    await this.page.waitForSelector('[contenteditable="true"]');
+    await this.page.waitForSelector('[contenteditable="true"]')
+      .catch(() => { throw new Error('O campo de legenda não ficou disponível no compositor.'); });
     const caption = await this.page.$('[contenteditable="true"]');
     await caption.click();
     await this.page.keyboard.type(recipe.caption);
@@ -478,7 +481,8 @@ export class InstagramBrowser {
       if (!box) throw new Error('Controle de marcação simples não está visível. Nenhuma publicação foi confirmada.');
       await tag.focus();
       await this.page.keyboard.press('Enter');
-      const search = await this.page.waitForSelector('input[placeholder="Pesquisar"],input[placeholder="Search"]', { visible: true });
+      const search = await this.page.waitForSelector('input[placeholder="Pesquisar"],input[placeholder="Search"]', { visible: true })
+        .catch(() => { throw new Error(`A busca de marcação para @${username} não abriu.`); });
       await search.click();
       await this.page.keyboard.press('Control+A');
       await this.page.keyboard.press('Backspace');
