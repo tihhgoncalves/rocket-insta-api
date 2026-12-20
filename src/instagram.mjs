@@ -442,7 +442,7 @@ export class InstagramBrowser {
 
     const selectUsername = async (username, inputSelector) => {
       await this.page.waitForFunction(({ username, inputSelector }) => {
-        const input = document.querySelector(inputSelector);
+        const input = [...document.querySelectorAll(inputSelector)].find(node => node.getClientRects().length);
         const scope = input?.closest('[role="dialog"]') ?? document;
         return [...scope.querySelectorAll('div,span')]
           .some(node => node.getClientRects().length && node.textContent.trim() === username);
@@ -450,7 +450,7 @@ export class InstagramBrowser {
         throw new Error(`Resultado de @${username} não apareceu no painel do compositor.`);
       });
       const selected = await this.page.evaluate(({ username, inputSelector }) => {
-        const input = document.querySelector(inputSelector);
+        const input = [...document.querySelectorAll(inputSelector)].find(node => node.getClientRects().length);
         const scope = input?.closest('[role="dialog"]') ?? document;
         const label = [...scope.querySelectorAll('div,span')]
           .find(node => node.getClientRects().length && node.textContent.trim() === username);
@@ -462,7 +462,7 @@ export class InstagramBrowser {
       if (!selected) throw new Error(`@${username} não foi selecionado. Nenhuma publicação foi confirmada.`);
       await this.page.mouse.click(selected.x, selected.y);
       await this.page.waitForFunction(({ inputSelector, username }) => {
-        const input = document.querySelector(inputSelector);
+        const input = [...document.querySelectorAll(inputSelector)].find(node => node.getClientRects().length);
         // Um resultado apenas destacado conserva a busca. A seleção efetiva
         // limpa o campo (ou fecha o painel) antes de permitir o próximo nome.
         return !input || input.value.trim().toLowerCase() !== username;
@@ -478,13 +478,13 @@ export class InstagramBrowser {
       if (!box) throw new Error('Controle de marcação simples não está visível. Nenhuma publicação foi confirmada.');
       await tag.focus();
       await this.page.keyboard.press('Enter');
-      const search = await this.page.waitForSelector('input[placeholder="Pesquisar"],input[placeholder="Search"]');
+      const search = await this.page.waitForSelector('input[placeholder="Pesquisar"],input[placeholder="Search"]', { visible: true });
       await search.type(username);
       await selectUsername(username, 'input[placeholder="Pesquisar"],input[placeholder="Search"]');
     }
 
     for (const username of recipe.collaborators) {
-      const input = await this.page.$('input[placeholder="Adicionar colaboradores"],input[placeholder="Add collaborators"]');
+      const input = await this.page.waitForSelector('input[placeholder="Adicionar colaboradores"],input[placeholder="Add collaborators"]', { visible: true }).catch(() => null);
       if (!input) throw new Error('Campo de colaboradores não encontrado no compositor. Nenhuma publicação foi confirmada.');
       await input.click();
       await this.page.keyboard.type(username);
