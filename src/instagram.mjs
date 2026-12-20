@@ -446,16 +446,18 @@ export class InstagramBrowser {
     const selectUsername = async (username, inputSelector) => {
       await this.page.waitForFunction(({ username, inputSelector }) => {
         const input = [...document.querySelectorAll(inputSelector)].find(node => node.getClientRects().length);
-        const scope = input?.closest('[role="dialog"]') ?? document;
-        return [...scope.querySelectorAll('div,span')]
-          .some(node => node.getClientRects().length && node.textContent.trim() === username);
+        const scopes = [...new Set([input?.closest('[role="dialog"]'),
+          ...document.querySelectorAll('[role="dialog"]')].filter(node => node?.getClientRects().length))];
+        return scopes.some(scope => [...scope.querySelectorAll('div,span')]
+          .some(node => node.getClientRects().length && node.textContent.trim() === username));
       }, { timeout: 30000 }, { username, inputSelector }).catch(() => {
         throw new Error(`Resultado de @${username} não apareceu no painel do compositor.`);
       });
       const selected = await this.page.evaluate(({ username, inputSelector }) => {
         const input = [...document.querySelectorAll(inputSelector)].find(node => node.getClientRects().length);
-        const scope = input?.closest('[role="dialog"]') ?? document;
-        const label = [...scope.querySelectorAll('div,span')]
+        const scopes = [...new Set([input?.closest('[role="dialog"]'),
+          ...document.querySelectorAll('[role="dialog"]')].filter(node => node?.getClientRects().length))];
+        const label = scopes.flatMap(scope => [...scope.querySelectorAll('div,span')])
           .find(node => node.getClientRects().length && node.textContent.trim() === username);
         const target = label?.closest('[role="button"],a,button') ?? label?.parentElement;
         if (!target) return false;
