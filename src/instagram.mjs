@@ -479,6 +479,9 @@ export class InstagramBrowser {
       await tag.focus();
       await this.page.keyboard.press('Enter');
       const search = await this.page.waitForSelector('input[placeholder="Pesquisar"],input[placeholder="Search"]', { visible: true });
+      await search.click();
+      await this.page.keyboard.press('Control+A');
+      await this.page.keyboard.press('Backspace');
       await search.type(username);
       await selectUsername(username, 'input[placeholder="Pesquisar"],input[placeholder="Search"]');
     }
@@ -487,6 +490,8 @@ export class InstagramBrowser {
       const input = await this.page.waitForSelector('input[placeholder="Adicionar colaboradores"],input[placeholder="Add collaborators"]', { visible: true }).catch(() => null);
       if (!input) throw new Error('Campo de colaboradores não encontrado no compositor. Nenhuma publicação foi confirmada.');
       await input.click();
+      await this.page.keyboard.press('Control+A');
+      await this.page.keyboard.press('Backspace');
       await this.page.keyboard.type(username);
       await selectUsername(username, 'input[placeholder="Adicionar colaboradores"],input[placeholder="Add collaborators"]');
     }
