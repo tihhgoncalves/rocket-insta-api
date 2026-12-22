@@ -450,7 +450,7 @@ export class InstagramBrowser {
           ...document.querySelectorAll('[role="dialog"]')].filter(node => node?.getClientRects().length))];
         return scopes.some(scope => [...scope.querySelectorAll('div,span')]
           .some(node => node.getClientRects().length && node.textContent.trim() === username));
-      }, { timeout: 30000 }, { username, inputSelector }).catch(() => {
+      }, { timeout: 90000 }, { username, inputSelector }).catch(() => {
         throw new Error(`Resultado de @${username} não apareceu no painel do compositor.`);
       });
       const selected = await this.page.evaluate(({ username, inputSelector }) => {
