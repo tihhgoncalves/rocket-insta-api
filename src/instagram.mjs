@@ -14,19 +14,29 @@ const ORIGIN = 'https://www.instagram.com';
 const APP_ID = '936619743392459';
 
 export class InstagramBrowser {
-  constructor({ headless = true, profileDir = resolve(ROOT, '.local/profile') } = {}) {
-    this.options = { headless, profileDir };
+  constructor({ headless = true, profileDir = resolve(ROOT, '.local/profile'), browserURL = null } = {}) {
+    this.options = { headless, profileDir, browserURL };
     this.events = [];
     this.cache = new Map();
     this.lastLoginDiagnostics = null;
+    this.ownsBrowser = false;
   }
   async open() {
+    if (this.options.browserURL) {
+      this.browser = await puppeteer.connect({ browserURL: this.options.browserURL });
+      this.page = await this.browser.newPage();
+      await this.page.setExtraHTTPHeaders({ 'Accept-Language': 'pt-BR,pt;q=0.9' });
+      this.page.setDefaultTimeout(20000);
+      this.page.setDefaultNavigationTimeout(45000);
+      return this;
+    }
     await mkdir(this.options.profileDir, { recursive: true, mode: 0o700 });
     this.browser = await puppeteer.launch({
       headless: this.options.headless, userDataDir: this.options.profileDir,
       defaultViewport: { width: 1280, height: 900 },
       args: ['--lang=pt-BR'],
     });
+    this.ownsBrowser = true;
     this.page = await this.browser.newPage();
     // O Instagram entrega interfaces diferentes para o identificador padrão
     // de execução headless. Preserve a versão real do Chrome, removendo apenas
@@ -579,5 +589,9 @@ export class InstagramBrowser {
     return { ...result, url: `${ORIGIN}/stories/${recipe.account}/${storyId && /^\d+$/.test(storyId) ? `${storyId}/` : ''}`,
       requestedMentions: recipe.mentions, requestedCollaborators: recipe.collaborators };
   }
-  async close() { if (this.browser) await this.browser.close(); }
+  async close() {
+    if (!this.browser) return;
+    if (this.ownsBrowser) await this.browser.close();
+    else this.browser.disconnect();
+  }
 }
