@@ -423,6 +423,9 @@ export class InstagramBrowser {
     // um menu e um atalho direto “Postar”, conforme o experimento ativo.
     const initialChooser = this.page.waitForFileChooser({ timeout: 3000 }).catch(() => null);
     const openedMenu = await this.clickComposerText(['Novo postCriar', 'Novo post', 'New postCreate', 'New post', 'Create new post', 'Criar'], { optional: true });
+    if (openedMenu) {
+      await this.waitForComposerText(['PostarPostar', 'PostPost', 'Postar', 'Post'], { timeout: 10000 }).catch(() => {});
+    }
     // Em algumas variantes, “New post” já abre diretamente o seletor.
     // Só procure o item do menu se ele ainda não estiver visível.
     let chooser = await initialChooser;
@@ -437,6 +440,7 @@ export class InstagramBrowser {
       // Alguns experimentos trocam o texto pelo aria-label no botão lateral.
       await this.page.evaluate(() => [...document.querySelectorAll('[aria-label]')]
         .find(node => node.getClientRects().length && /^(Novo post|New post|Create new post|Criar)$/i.test(node.getAttribute('aria-label') ?? ''))?.click());
+      await this.waitForComposerText(['PostarPostar', 'PostPost', 'Postar', 'Post'], { timeout: 10000 }).catch(() => {});
       await this.clickComposerText(['PostarPostar', 'PostPost', 'Postar', 'Post'], { optional: true });
       file = await this.page.waitForSelector('input[type="file"]', { timeout: 12000 }).catch(() => null);
     }
