@@ -367,21 +367,25 @@ export class InstagramBrowser {
     return result;
   }
   async clickComposerText(texts, { optional = false } = {}) {
-    const point = await this.page.evaluate(texts => {
+    const clicked = await this.page.evaluate(texts => {
       const visible = node => node.getClientRects().length > 0;
       for (const text of texts) {
         const node = [...document.querySelectorAll('a,button,[role="button"]')]
           .find(candidate => visible(candidate) && (candidate.textContent.trim() === text || candidate.getAttribute('aria-label') === text));
         if (node) {
-          const box = node.getBoundingClientRect();
-          return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+          // Em alguns layouts responsivos do Instagram, controles de criação
+          // ficam visualmente sobrepostos ao menu lateral. Um clique físico
+          // nas coordenadas acaba acertando "Mais", embora o link certo exista
+          // no DOM. O click do próprio elemento preserva o evento React e não
+          // depende dessa geometria instável.
+          node.click();
+          return true;
         }
       }
-      return null;
+      return false;
     }, texts);
-    if (!point && !optional) throw new Error(`Controle do compositor não encontrado: ${texts[0]}.`);
-    if (point) await this.page.mouse.click(point.x, point.y);
-    return Boolean(point);
+    if (!clicked && !optional) throw new Error(`Controle do compositor não encontrado: ${texts[0]}.`);
+    return clicked;
   }
   async waitForComposerText(texts, { timeout = 10000 } = {}) {
     await this.page.waitForFunction(texts => {
