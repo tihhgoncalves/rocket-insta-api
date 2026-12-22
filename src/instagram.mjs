@@ -444,6 +444,12 @@ export class InstagramBrowser {
       await this.clickComposerText(['PostarPostar', 'PostPost', 'Postar', 'Post'], { optional: true });
       file = await this.page.waitForSelector('input[type="file"]', { timeout: 12000 }).catch(() => null);
     }
+    if (!file && !chooser) {
+      // Em layouts compactos o item de menu existe no DOM, mas não é clicável.
+      // A rota oficial do compositor fornece o mesmo input sem depender da barra lateral.
+      await this.navigate('/create/select/');
+      file = await this.page.waitForSelector('input[type="file"]', { timeout: 12000 }).catch(() => null);
+    }
     // Há duas formas válidas de o Chromium expor a seleção: o FileChooser
     // nativo ou o input já presente no DOM. O chooser não cria um ElementHandle.
     if (!file && !chooser) throw new Error('O compositor do Instagram não abriu o seletor de imagem. Nenhuma publicação foi iniciada.');
