@@ -449,8 +449,9 @@ export class InstagramBrowser {
         const input = [...document.querySelectorAll(inputSelector)].find(node => node.getClientRects().length);
         const scopes = [...new Set([input?.closest('[role="dialog"]'),
           ...document.querySelectorAll('[role="dialog"]')].filter(node => node?.getClientRects().length))];
-        return scopes.some(scope => [...scope.querySelectorAll('div,span')]
-          .some(node => node.getClientRects().length && node.textContent.trim() === username));
+        return scopes.some(scope =>
+          [...scope.querySelectorAll('a[href]')].some(node => node.getClientRects().length && new URL(node.href).pathname === `/${username}/`) ||
+          [...scope.querySelectorAll('div,span')].some(node => node.getClientRects().length && node.textContent.trim() === username));
       }, { timeout: 90000 }, { username, inputSelector }).catch(() => {
         throw new Error(`Resultado de @${username} não apareceu no painel do compositor.`);
       });
@@ -458,8 +459,9 @@ export class InstagramBrowser {
         const input = [...document.querySelectorAll(inputSelector)].find(node => node.getClientRects().length);
         const scopes = [...new Set([input?.closest('[role="dialog"]'),
           ...document.querySelectorAll('[role="dialog"]')].filter(node => node?.getClientRects().length))];
-        const label = scopes.flatMap(scope => [...scope.querySelectorAll('div,span')])
-          .find(node => node.getClientRects().length && node.textContent.trim() === username);
+        const label = scopes.flatMap(scope => [...scope.querySelectorAll(`a[href="/${username}/"]`), ...scope.querySelectorAll('div,span')])
+          .find(node => node.getClientRects().length &&
+            (node.tagName === 'A' || node.textContent.trim() === username));
         const target = label?.closest('[role="button"],a,button') ?? label?.parentElement;
         if (!target) return false;
         const box = target.getBoundingClientRect();
