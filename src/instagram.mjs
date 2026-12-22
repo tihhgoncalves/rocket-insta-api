@@ -402,7 +402,8 @@ export class InstagramBrowser {
       .some(node => node.getClientRects().length && ['Agora não', 'Not now', 'Not Now'].includes(node.textContent.trim())), { timeout: 3000 })
       .catch(() => {});
     await this.clickComposerText(['Agora não', 'Not now', 'Not Now'], { optional: true });
-    await this.waitForComposerText(['Novo postCriar', 'Novo post', 'New postCreate', 'New post', 'Create new post', 'Criar'], { timeout: 15000 });
+    // A barra lateral pode hidratar depois do feed; a abertura abaixo conserva
+    // os fallbacks por texto e aria-label sem transformar esse atraso em falha.
     // A navegação do Instagram alterna entre um botão “Novo post” que abre
     // um menu e um atalho direto “Postar”, conforme o experimento ativo.
     const initialChooser = this.page.waitForFileChooser({ timeout: 3000 }).catch(() => null);
