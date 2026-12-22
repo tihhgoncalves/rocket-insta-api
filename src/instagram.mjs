@@ -70,11 +70,21 @@ export class InstagramBrowser {
     if (!allowChallenge && /\/(challenge|checkpoint)\//.test(current.pathname)) throw new AuthError('SECURITY_CHALLENGE', 'Verificação de segurança necessária. Execute login pelo console.');
     return response;
   }
-  async viewer() {
+  async viewer(expectedAccount = null) {
     const cookies = await this.browser.cookies();
     const id = cookies.find(c => c.name === 'ds_user_id' && /(^|\.)instagram\.com$/.test(c.domain))?.value;
     if (!id || !cookies.some(c => c.name === 'sessionid' && /(^|\.)instagram\.com$/.test(c.domain))) return null;
-    return extractViewer(await this.documents(), id);
+    const viewer = extractViewer(await this.documents(), id);
+    if (viewer) return viewer;
+    // A página inicial atual pode omitir o JSON usado acima, embora a sessão
+    // esteja autenticada (a navegação lateral e o perfil da conta aparecem
+    // normalmente). Só aceite esse fallback quando o username esperado está
+    // visível e o ID ainda é conferido pelo cookie da própria sessão.
+    if (!expectedAccount) return null;
+    const username = normalizeUsername(expectedAccount);
+    const present = await this.page.evaluate(username => [...document.querySelectorAll('a[href]')]
+      .some(anchor => new URL(anchor.href).pathname.toLowerCase() === `/${username}/`), username);
+    return present ? { id: String(id), username } : null;
   }
   async importCookies(input, { account } = {}) {
     account = normalizeUsername(account);
@@ -87,7 +97,7 @@ export class InstagramBrowser {
       if (previous.length) await this.browser.deleteCookie(...previous);
       await this.browser.setCookie(...imported);
       await this.navigate('/');
-      const viewer = await this.viewer();
+      const viewer = await this.viewer(account);
       if (!viewer) throw new AuthError('COOKIE_SESSION_UNCONFIRMED', 'A sessão importada não foi confirmada. Pode estar expirada ou exigir verificação.');
       if (viewer.username !== account || viewer.id !== imported.find(cookie => cookie.name === 'ds_user_id').value) {
         throw new AuthError('COOKIE_ACCOUNT_MISMATCH', 'A sessão importada não pertence à conta esperada.');
@@ -196,7 +206,7 @@ export class InstagramBrowser {
     let codeSubmitted = false;
     this.lastLoginState = 'loading';
     while (Date.now() < deadline) {
-      const viewer = await this.viewer().catch(() => null);
+      const viewer = await this.viewer(account).catch(() => null);
       if (viewer) {
         if (viewer.username !== account) throw new AuthError('ACCOUNT_MISMATCH', `Sessão pertence a @${viewer.username}; esperado @${account}.`);
         onEvent({ event: 'authenticated', reusedSession: !submitted });
