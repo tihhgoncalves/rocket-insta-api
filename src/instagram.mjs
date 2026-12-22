@@ -28,6 +28,11 @@ export class InstagramBrowser {
       args: ['--lang=pt-BR'],
     });
     this.page = await this.browser.newPage();
+    // O Instagram entrega interfaces diferentes para o identificador padrão
+    // de execução headless. Preserve a versão real do Chrome, removendo apenas
+    // esse sufixo para usar o mesmo compositor do navegador convencional.
+    const userAgent = (await this.browser.userAgent()).replace('HeadlessChrome/', 'Chrome/');
+    await this.page.setUserAgent(userAgent);
     await this.page.setExtraHTTPHeaders({ 'Accept-Language': 'pt-BR,pt;q=0.9' });
     this.page.setDefaultTimeout(20000);
     this.page.setDefaultNavigationTimeout(45000);
