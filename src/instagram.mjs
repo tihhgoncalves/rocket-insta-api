@@ -465,12 +465,12 @@ export class InstagramBrowser {
     else await file.uploadFile(recipe.image);
     await this.page.waitForFunction(() => document.querySelector('[role="dialog"]')?.innerText.match(/Cortar|Crop/))
       .catch(() => { throw new Error('A tela de corte não ficou disponível no compositor.'); });
-    await this.waitForComposerText(['Avançar', 'NextNext', 'Next']);
-    await this.clickComposerText(['Avançar', 'NextNext', 'Next']);
+    await this.waitForComposerText(['AvançarAvançar', 'Avançar', 'NextNext', 'Next']);
+    await this.clickComposerText(['AvançarAvançar', 'Avançar', 'NextNext', 'Next']);
     await this.page.waitForFunction(() => document.querySelector('[role="dialog"]')?.innerText.match(/Editar|Edit/))
       .catch(() => { throw new Error('A tela de edição não ficou disponível no compositor.'); });
-    await this.waitForComposerText(['Avançar', 'NextNext', 'Next']);
-    await this.clickComposerText(['Avançar', 'NextNext', 'Next']);
+    await this.waitForComposerText(['AvançarAvançar', 'Avançar', 'NextNext', 'Next']);
+    await this.clickComposerText(['AvançarAvançar', 'Avançar', 'NextNext', 'Next']);
     await this.page.waitForSelector('[contenteditable="true"]')
       .catch(() => { throw new Error('O campo de legenda não ficou disponível no compositor.'); });
     const caption = await this.page.$('[contenteditable="true"]');
